@@ -1,11 +1,27 @@
 package com.nishtha.incident_management.controller;
 
-import com.nishtha.incident_management.entity.Incident;
+import com.nishtha.incident_management.dto.CreateIncidentRequest;
+import com.nishtha.incident_management.dto.IncidentResponse;
+import com.nishtha.incident_management.dto.UpdateIncidentStatusRequest;
+import com.nishtha.incident_management.enums.IncidentCategory;
+import com.nishtha.incident_management.enums.IncidentDepartment;
+import com.nishtha.incident_management.enums.IncidentPriority;
+import com.nishtha.incident_management.enums.IncidentStatus;
 import com.nishtha.incident_management.service.IncidentService;
-import org.springframework.web.bind.annotation.*;
 import jakarta.validation.Valid;
-
-import java.util.List;
+import java.net.URI;
+import org.springframework.data.domain.Page;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 @RestController
 @RequestMapping("/api/incidents")
@@ -18,12 +34,44 @@ public class IncidentController {
     }
 
     @PostMapping
-    public Incident createIncident(@Valid @RequestBody Incident incident) {
-        return incidentService.createIncident(incident);
+    public ResponseEntity<IncidentResponse> createIncident(@Valid @RequestBody CreateIncidentRequest request) {
+        IncidentResponse created = incidentService.createIncident(request);
+        URI location = ServletUriComponentsBuilder.fromCurrentRequest()
+                .path("/{id}")
+                .buildAndExpand(created.id())
+                .toUri();
+        return ResponseEntity.created(location).body(created);
     }
 
     @GetMapping
-    public List<Incident> getAllIncidents() {
-        return incidentService.getAllIncidents();
+    public ResponseEntity<Page<IncidentResponse>> getIncidents(
+            @RequestParam(required = false) IncidentStatus status,
+            @RequestParam(required = false) IncidentDepartment department,
+            @RequestParam(required = false) IncidentPriority priority,
+            @RequestParam(required = false) IncidentCategory category,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size) {
+
+        return ResponseEntity.ok(
+                incidentService.getIncidents(status, department, priority, category, page, size)
+        );
+    }
+
+    @GetMapping("/{id}")
+    public ResponseEntity<IncidentResponse> getIncidentById(@PathVariable Long id) {
+        return ResponseEntity.ok(incidentService.getIncidentById(id));
+    }
+
+    @PatchMapping("/{id}/status")
+    public ResponseEntity<IncidentResponse> updateIncidentStatus(
+            @PathVariable Long id,
+            @Valid @RequestBody UpdateIncidentStatusRequest request) {
+        return ResponseEntity.ok(incidentService.updateIncidentStatus(id, request));
+    }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> deleteIncident(@PathVariable Long id) {
+        incidentService.deleteIncident(id);
+        return ResponseEntity.noContent().build();
     }
 }

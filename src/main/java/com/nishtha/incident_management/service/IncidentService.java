@@ -1,15 +1,38 @@
 package com.nishtha.incident_management.service;
 
-import com.nishtha.incident_management.entity.Incident;
-import com.nishtha.incident_management.repository.IncidentRepository;
-import org.springframework.stereotype.Service;
-import com.nishtha.incident_management.ai.IncidentClassificationService;
 import com.nishtha.incident_management.ai.IncidentClassificationResult;
-
+import com.nishtha.incident_management.ai.IncidentClassificationService;
+import com.nishtha.incident_management.dto.CreateIncidentRequest;
+import com.nishtha.incident_management.dto.IncidentResponse;
+import com.nishtha.incident_management.dto.UpdateIncidentStatusRequest;
+import com.nishtha.incident_management.entity.Incident;
+import com.nishtha.incident_management.enums.IncidentCategory;
+import com.nishtha.incident_management.enums.IncidentDepartment;
+import com.nishtha.incident_management.enums.IncidentPriority;
+import com.nishtha.incident_management.enums.IncidentStatus;
+import com.nishtha.incident_management.exception.InvalidStatusTransitionException;
+import com.nishtha.incident_management.exception.ResourceNotFoundException;
+import com.nishtha.incident_management.repository.IncidentRepository;
+import jakarta.persistence.criteria.Predicate;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.EnumMap;
+import java.util.EnumSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class IncidentService {
+
+    private static final Map<IncidentStatus, Set<IncidentStatus>> ALLOWED_TRANSITIONS = createTransitionMap();
 
     private final IncidentRepository incidentRepository;
     private final IncidentClassificationService classificationService;
@@ -17,25 +40,127 @@ public class IncidentService {
     public IncidentService(
             IncidentRepository incidentRepository,
             IncidentClassificationService classificationService) {
-
         this.incidentRepository = incidentRepository;
         this.classificationService = classificationService;
     }
 
-    public Incident createIncident(Incident incident) {
+    @Transactional
+    public IncidentResponse createIncident(CreateIncidentRequest request) {
+        Incident incident = new Incident();
+        incident.setTitle(request.title().trim());
+        incident.setDescription(request.description().trim());
+        incident.setStatus(IncidentStatus.OPEN);
 
-        IncidentClassificationResult result =
-                classificationService.classify(incident);
-
+        IncidentClassificationResult result = classificationService.classify(incident);
         incident.setCategory(result.getCategory());
         incident.setDepartment(result.getDepartment());
         incident.setPriority(result.getPriority());
         incident.setSeverity(result.getSeverity());
 
-        return incidentRepository.save(incident);
+        Incident saved = incidentRepository.save(incident);
+        return IncidentResponse.from(saved);
     }
 
-    public List<Incident> getAllIncidents() {
-        return incidentRepository.findAll();
+    @Transactional(readOnly = true)
+    public Page<IncidentResponse> getIncidents(
+            IncidentStatus status,
+            IncidentDepartment department,
+            IncidentPriority priority,
+            IncidentCategory category,
+            int page,
+            int size) {
+
+        Specification<Incident> spec = (root, query, cb) -> {
+            List<Predicate> predicates = new ArrayList<>();
+
+            if (status != null) {
+                predicates.add(cb.equal(root.get("status"), status));
+            }
+            if (department != null) {
+                predicates.add(cb.equal(root.get("department"), department));
+            }
+            if (priority != null) {
+                predicates.add(cb.equal(root.get("priority"), priority));
+            }
+            if (category != null) {
+                predicates.add(cb.equal(root.get("category"), category));
+            }
+
+            return cb.and(predicates.toArray(new Predicate[0]));
+        };
+
+        Pageable pageable = PageRequest.of(
+                page,
+                size,
+                Sort.by(Sort.Direction.DESC, "createdAt")
+        );
+
+        return incidentRepository.findAll(spec, pageable)
+                .map(IncidentResponse::from);
+    }
+
+    @Transactional(readOnly = true)
+    public IncidentResponse getIncidentById(Long id) {
+        Incident incident = findIncidentOrThrow(id);
+        return IncidentResponse.from(incident);
+    }
+
+    @Transactional
+    public IncidentResponse updateIncidentStatus(Long id, UpdateIncidentStatusRequest request) {
+        Incident incident = findIncidentOrThrow(id);
+        IncidentStatus currentStatus = incident.getStatus();
+        IncidentStatus targetStatus = request.status();
+
+        if (currentStatus != targetStatus && !isTransitionAllowed(currentStatus, targetStatus)) {
+            throw new InvalidStatusTransitionException(
+                    "Cannot transition incident status from " + currentStatus + " to " + targetStatus
+            );
+        }
+
+        incident.setStatus(targetStatus);
+        if (request.resolutionNotes() != null && !request.resolutionNotes().isBlank()) {
+            incident.setResolutionNotes(request.resolutionNotes().trim());
+        }
+
+        if (targetStatus == IncidentStatus.RESOLVED || targetStatus == IncidentStatus.CLOSED) {
+            if (incident.getResolvedAt() == null) {
+                incident.setResolvedAt(LocalDateTime.now());
+            }
+        } else {
+            incident.setResolvedAt(null);
+        }
+
+        Incident updated = incidentRepository.save(incident);
+        return IncidentResponse.from(updated);
+    }
+
+    @Transactional
+    public void deleteIncident(Long id) {
+        if (!incidentRepository.existsById(id)) {
+            throw new ResourceNotFoundException("Incident not found with id: " + id);
+        }
+        incidentRepository.deleteById(id);
+    }
+
+    private Incident findIncidentOrThrow(Long id) {
+        return incidentRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Incident not found with id: " + id));
+    }
+
+    private boolean isTransitionAllowed(IncidentStatus from, IncidentStatus to) {
+        return ALLOWED_TRANSITIONS.getOrDefault(from, Set.of()).contains(to);
+    }
+
+    private static Map<IncidentStatus, Set<IncidentStatus>> createTransitionMap() {
+        Map<IncidentStatus, Set<IncidentStatus>> transitions = new EnumMap<>(IncidentStatus.class);
+        transitions.put(IncidentStatus.OPEN, EnumSet.of(
+                IncidentStatus.IN_PROGRESS, IncidentStatus.RESOLVED, IncidentStatus.CLOSED));
+        transitions.put(IncidentStatus.IN_PROGRESS, EnumSet.of(
+                IncidentStatus.OPEN, IncidentStatus.RESOLVED, IncidentStatus.CLOSED));
+        transitions.put(IncidentStatus.RESOLVED, EnumSet.of(
+                IncidentStatus.OPEN, IncidentStatus.IN_PROGRESS, IncidentStatus.CLOSED));
+        transitions.put(IncidentStatus.CLOSED, EnumSet.of(
+                IncidentStatus.OPEN));
+        return transitions;
     }
 }

@@ -1,0 +1,161 @@
+package com.nishtha.incident_management.service;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.any;
+import org.mockito.ArgumentMatchers;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import com.nishtha.incident_management.ai.IncidentClassificationResult;
+import com.nishtha.incident_management.ai.IncidentClassificationService;
+import com.nishtha.incident_management.dto.CreateIncidentRequest;
+import com.nishtha.incident_management.dto.IncidentResponse;
+import com.nishtha.incident_management.dto.UpdateIncidentStatusRequest;
+import com.nishtha.incident_management.entity.Incident;
+import com.nishtha.incident_management.enums.IncidentCategory;
+import com.nishtha.incident_management.enums.IncidentDepartment;
+import com.nishtha.incident_management.enums.IncidentPriority;
+import com.nishtha.incident_management.enums.IncidentSeverity;
+import com.nishtha.incident_management.enums.IncidentStatus;
+import com.nishtha.incident_management.exception.InvalidStatusTransitionException;
+import com.nishtha.incident_management.exception.ResourceNotFoundException;
+import com.nishtha.incident_management.repository.IncidentRepository;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Optional;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.jpa.domain.Specification;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.Pageable;
+
+@ExtendWith(MockitoExtension.class)
+class IncidentServiceTest {
+
+    @Mock
+    private IncidentRepository incidentRepository;
+
+    @Mock
+    private IncidentClassificationService classificationService;
+
+    @InjectMocks
+    private IncidentService incidentService;
+
+    @Test
+    void createIncidentClassifiesAndSaves() {
+        IncidentClassificationResult classification = new IncidentClassificationResult();
+        classification.setCategory(IncidentCategory.NETWORK);
+        classification.setDepartment(IncidentDepartment.NETWORK);
+        classification.setPriority(IncidentPriority.HIGH);
+        classification.setSeverity(IncidentSeverity.HIGH);
+
+        when(classificationService.classify(any(Incident.class))).thenReturn(classification);
+        when(incidentRepository.save(any(Incident.class))).thenAnswer(invocation -> {
+            Incident saved = invocation.getArgument(0);
+            saved.setId(1L);
+            saved.setCreatedAt(LocalDateTime.now());
+            return saved;
+        });
+
+        IncidentResponse response = incidentService.createIncident(
+                new CreateIncidentRequest("  VPN down  ", "  Cannot connect to office VPN  ")
+        );
+
+        assertEquals("VPN down", response.title());
+        assertEquals(IncidentStatus.OPEN, response.status());
+        assertEquals(IncidentCategory.NETWORK, response.category());
+        assertEquals(IncidentDepartment.NETWORK, response.department());
+        assertEquals(IncidentPriority.HIGH, response.priority());
+    }
+
+    @Test
+    void getIncidentsWithFiltersDelegatesToSpecification() {
+        Incident incident = new Incident();
+        incident.setId(5L);
+        incident.setTitle("DB slow");
+        incident.setDescription("Queries timing out");
+        incident.setStatus(IncidentStatus.OPEN);
+        incident.setDepartment(IncidentDepartment.DATABASE);
+
+        when(incidentRepository.findAll(
+                ArgumentMatchers.<Specification<Incident>>any(),
+                any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(incident)));
+
+        Page<IncidentResponse> results = incidentService.getIncidents(
+                IncidentStatus.OPEN,
+                IncidentDepartment.DATABASE,
+                null,
+                null,
+                0,
+                10
+        );
+
+        assertEquals(1, results.getContent().size());
+        assertEquals(5L, results.getContent().get(0).id());
+        assertEquals(0, results.getNumber());
+        assertEquals(1, results.getSize());
+    }
+
+    @Test
+    void getIncidentByIdThrowsWhenMissing() {
+        when(incidentRepository.findById(99L)).thenReturn(Optional.empty());
+
+        assertThrows(ResourceNotFoundException.class, () -> incidentService.getIncidentById(99L));
+    }
+
+    @Test
+    void updateStatusToResolvedSetsResolvedAtAndReopenClearsIt() {
+        Incident incident = new Incident();
+        incident.setId(10L);
+        incident.setTitle("App crash");
+        incident.setDescription("Null pointer in billing");
+        incident.setStatus(IncidentStatus.IN_PROGRESS);
+
+        when(incidentRepository.findById(10L)).thenReturn(Optional.of(incident));
+        when(incidentRepository.save(any(Incident.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        IncidentResponse resolved = incidentService.updateIncidentStatus(
+                10L, new UpdateIncidentStatusRequest(IncidentStatus.RESOLVED, "Patched NPE")
+        );
+        assertEquals(IncidentStatus.RESOLVED, resolved.status());
+        assertEquals("Patched NPE", resolved.resolutionNotes());
+        assertNotNull(resolved.resolvedAt());
+
+        IncidentResponse reopened = incidentService.updateIncidentStatus(
+                10L, new UpdateIncidentStatusRequest(IncidentStatus.OPEN, null)
+        );
+        assertEquals(IncidentStatus.OPEN, reopened.status());
+        assertNull(reopened.resolvedAt());
+    }
+
+    @Test
+    void updateStatusFromClosedToInProgressThrows() {
+        Incident incident = new Incident();
+        incident.setId(11L);
+        incident.setStatus(IncidentStatus.CLOSED);
+        when(incidentRepository.findById(11L)).thenReturn(Optional.of(incident));
+
+        assertThrows(
+                InvalidStatusTransitionException.class,
+                () -> incidentService.updateIncidentStatus(
+                        11L, new UpdateIncidentStatusRequest(IncidentStatus.IN_PROGRESS, null))
+        );
+    }
+
+    @Test
+    void deleteIncidentDeletesExistingRecord() {
+        when(incidentRepository.existsById(3L)).thenReturn(true);
+
+        incidentService.deleteIncident(3L);
+
+        verify(incidentRepository).deleteById(3L);
+    }
+}

@@ -1,19 +1,21 @@
 package com.nishtha.incident_management.entity;
 
+import com.nishtha.incident_management.enums.IncidentCategory;
+import com.nishtha.incident_management.enums.IncidentDepartment;
+import com.nishtha.incident_management.enums.IncidentPriority;
+import com.nishtha.incident_management.enums.IncidentSeverity;
+import com.nishtha.incident_management.enums.IncidentStatus;
+import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
-import java.time.LocalDateTime;
 import jakarta.persistence.PrePersist;
+import jakarta.persistence.PreUpdate;
 import jakarta.validation.constraints.NotBlank;
-import com.nishtha.incident_management.enums.IncidentStatus;
-import jakarta.persistence.EnumType;
-import jakarta.persistence.Enumerated;
-import com.nishtha.incident_management.enums.IncidentPriority;
-import com.nishtha.incident_management.enums.IncidentSeverity;
-import com.nishtha.incident_management.enums.IncidentCategory;
-import com.nishtha.incident_management.enums.IncidentDepartment;
+import java.time.LocalDateTime;
 
 @Entity
 public class Incident {
@@ -23,12 +25,15 @@ public class Incident {
     private Long id;
 
     @NotBlank
+    @Column(nullable = false, length = 200)
     private String title;
 
     @NotBlank
+    @Column(nullable = false, length = 2000)
     private String description;
 
     @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
     private IncidentStatus status = IncidentStatus.OPEN;
 
     @Enumerated(EnumType.STRING)
@@ -43,7 +48,15 @@ public class Incident {
     @Enumerated(EnumType.STRING)
     private IncidentDepartment department;
 
+    @Column(length = 2000)
+    private String resolutionNotes;
+
+    @Column(nullable = false, updatable = false)
     private LocalDateTime createdAt;
+
+    private LocalDateTime updatedAt;
+
+    private LocalDateTime resolvedAt;
 
     public Long getId() {
         return id;
@@ -109,6 +122,14 @@ public class Incident {
         this.department = department;
     }
 
+    public String getResolutionNotes() {
+        return resolutionNotes;
+    }
+
+    public void setResolutionNotes(String resolutionNotes) {
+        this.resolutionNotes = resolutionNotes;
+    }
+
     public LocalDateTime getCreatedAt() {
         return createdAt;
     }
@@ -116,8 +137,37 @@ public class Incident {
     public void setCreatedAt(LocalDateTime createdAt) {
         this.createdAt = createdAt;
     }
+
+    public LocalDateTime getUpdatedAt() {
+        return updatedAt;
+    }
+
+    public void setUpdatedAt(LocalDateTime updatedAt) {
+        this.updatedAt = updatedAt;
+    }
+
+    public LocalDateTime getResolvedAt() {
+        return resolvedAt;
+    }
+
+    public void setResolvedAt(LocalDateTime resolvedAt) {
+        this.resolvedAt = resolvedAt;
+    }
+
     @PrePersist
     protected void onCreate() {
-        createdAt = LocalDateTime.now();
+        LocalDateTime now = LocalDateTime.now();
+        if (createdAt == null) {
+            createdAt = now;
+        }
+        if (status == null) {
+            status = IncidentStatus.OPEN;
+        }
+        updatedAt = now;
+    }
+
+    @PreUpdate
+    protected void onUpdate() {
+        updatedAt = LocalDateTime.now();
     }
 }
