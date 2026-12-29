@@ -24,6 +24,8 @@ import com.nishtha.incident_management.enums.IncidentStatus;
 import com.nishtha.incident_management.exception.InvalidStatusTransitionException;
 import com.nishtha.incident_management.exception.ResourceNotFoundException;
 import com.nishtha.incident_management.service.IncidentService;
+import com.nishtha.incident_management.security.JwtService;
+import com.nishtha.incident_management.repository.UserRepository;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -44,6 +46,12 @@ class IncidentControllerTest {
 
     @MockitoBean
     private IncidentService incidentService;
+
+    @MockitoBean
+    private JwtService jwtService;
+
+    @MockitoBean
+    private UserRepository userRepository;
 
     @Test
     void createIncidentReturnsCreatedWithLocation() throws Exception {
