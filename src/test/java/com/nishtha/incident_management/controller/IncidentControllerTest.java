@@ -4,6 +4,7 @@ package com.nishtha.incident_management.controller;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -13,6 +14,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.nishtha.incident_management.dto.AssignIncidentRequest;
 import com.nishtha.incident_management.dto.CreateIncidentRequest;
 import com.nishtha.incident_management.dto.IncidentResponse;
 import com.nishtha.incident_management.dto.UpdateIncidentStatusRequest;
@@ -150,6 +152,65 @@ class IncidentControllerTest {
     }
 
     @Test
+    void assignIncidentReturnsUpdatedIncident() throws Exception {
+
+        LocalDateTime now = LocalDateTime.now();
+
+        IncidentResponse response = new IncidentResponse(
+                1L,
+                "Database unreachable",
+                "Primary PostgreSQL instance timed out",
+                IncidentStatus.OPEN,
+                IncidentPriority.CRITICAL,
+                IncidentSeverity.CRITICAL,
+                IncidentCategory.DATABASE,
+                IncidentDepartment.DATABASE,
+                "Database Support Team",
+                2L,
+                "Test Admin",
+                "admin@test.com",
+                null,
+                now,
+                now,
+                null
+        );
+
+        when(incidentService.assignIncident(
+                eq(1L),
+                any(AssignIncidentRequest.class)))
+                .thenReturn(response);
+
+        mockMvc.perform(patch("/api/incidents/1/assign")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "userId": 2
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(1))
+                .andExpect(jsonPath("$.assignedUserId").value(2))
+                .andExpect(jsonPath("$.assignedUserName").value("Test Admin"))
+                .andExpect(jsonPath("$.assignedUserEmail").value("admin@test.com"));
+
+        verify(incidentService).assignIncident(
+                eq(1L),
+                any(AssignIncidentRequest.class)
+        );
+    }
+
+    @Test
+    void assignIncidentWithoutUserIdReturnsBadRequest() throws Exception {
+
+        mockMvc.perform(patch("/api/incidents/1/assign")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {}
+                                """))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
     void deleteIncidentReturnsNoContent() throws Exception {
 
         doNothing().when(incidentService).deleteIncident(1L);
@@ -172,6 +233,9 @@ class IncidentControllerTest {
                 IncidentCategory.DATABASE,
                 IncidentDepartment.DATABASE,
                 "Database Support Team",
+                null,
+                null,
+                null,
                 null,
                 now,
                 now,

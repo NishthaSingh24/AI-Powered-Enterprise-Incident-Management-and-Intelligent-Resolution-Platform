@@ -2,6 +2,7 @@
 package com.nishtha.incident_management.controller;
 
 import com.nishtha.incident_management.ai.IncidentResolutionSuggestion;
+import com.nishtha.incident_management.dto.AssignIncidentRequest;
 import com.nishtha.incident_management.dto.CreateIncidentRequest;
 import com.nishtha.incident_management.dto.IncidentResponse;
 import com.nishtha.incident_management.dto.UpdateIncidentStatusRequest;
@@ -10,8 +11,10 @@ import com.nishtha.incident_management.enums.IncidentDepartment;
 import com.nishtha.incident_management.enums.IncidentPriority;
 import com.nishtha.incident_management.enums.IncidentStatus;
 import com.nishtha.incident_management.service.IncidentService;
+
 import jakarta.validation.Valid;
 import java.net.URI;
+
 import org.springframework.data.domain.Page;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -88,6 +91,16 @@ public class IncidentController {
 
         return ResponseEntity.ok(
                 incidentService.updateIncidentStatus(id, request)
+        );
+    }
+
+    @PatchMapping("/{id}/assign")
+    public ResponseEntity<IncidentResponse> assignIncident(
+            @PathVariable Long id,
+            @Valid @RequestBody AssignIncidentRequest request) {
+
+        return ResponseEntity.ok(
+                incidentService.assignIncident(id, request)
         );
     }
 

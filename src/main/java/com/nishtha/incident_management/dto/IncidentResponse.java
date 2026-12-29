@@ -23,6 +23,9 @@ public record IncidentResponse(
         IncidentCategory category,
         IncidentDepartment department,
         String assignedTeam,
+        Long assignedUserId,
+        String assignedUserName,
+        String assignedUserEmail,
         String resolutionNotes,
         LocalDateTime createdAt,
         LocalDateTime updatedAt,
@@ -40,6 +43,12 @@ public record IncidentResponse(
                 incident.getCategory(),
                 incident.getDepartment(),
                 incident.getAssignedTeam(),
+                incident.getAssignedUser() != null
+                        ? incident.getAssignedUser().getId() : null,
+                incident.getAssignedUser() != null
+                        ? incident.getAssignedUser().getName() : null,
+                incident.getAssignedUser() != null
+                        ? incident.getAssignedUser().getEmail() : null,
                 incident.getResolutionNotes(),
                 incident.getCreatedAt(),
                 incident.getUpdatedAt(),

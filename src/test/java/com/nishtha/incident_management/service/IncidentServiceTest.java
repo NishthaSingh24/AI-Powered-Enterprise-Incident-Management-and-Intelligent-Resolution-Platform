@@ -11,10 +11,13 @@ import static org.mockito.Mockito.when;
 
 import com.nishtha.incident_management.ai.IncidentClassificationResult;
 import com.nishtha.incident_management.ai.IncidentClassificationService;
+import com.nishtha.incident_management.ai.IncidentResolutionService;
+import com.nishtha.incident_management.dto.AssignIncidentRequest;
 import com.nishtha.incident_management.dto.CreateIncidentRequest;
 import com.nishtha.incident_management.dto.IncidentResponse;
 import com.nishtha.incident_management.dto.UpdateIncidentStatusRequest;
 import com.nishtha.incident_management.entity.Incident;
+import com.nishtha.incident_management.entity.User;
 import com.nishtha.incident_management.enums.IncidentCategory;
 import com.nishtha.incident_management.enums.IncidentDepartment;
 import com.nishtha.incident_management.enums.IncidentPriority;
@@ -23,6 +26,7 @@ import com.nishtha.incident_management.enums.IncidentStatus;
 import com.nishtha.incident_management.exception.InvalidStatusTransitionException;
 import com.nishtha.incident_management.exception.ResourceNotFoundException;
 import com.nishtha.incident_management.repository.IncidentRepository;
+import com.nishtha.incident_management.repository.UserRepository;
 import com.nishtha.incident_management.routing.IncidentRoutingService;
 
 import java.time.LocalDateTime;
@@ -46,10 +50,16 @@ class IncidentServiceTest {
     private IncidentRepository incidentRepository;
 
     @Mock
+    private UserRepository userRepository;
+
+    @Mock
     private IncidentClassificationService classificationService;
 
     @Mock
     private IncidentRoutingService routingService;
+
+    @Mock
+    private IncidentResolutionService resolutionService;
 
     @InjectMocks
     private IncidentService incidentService;
@@ -190,5 +200,76 @@ class IncidentServiceTest {
         incidentService.deleteIncident(3L);
 
         verify(incidentRepository).deleteById(3L);
+    }
+
+    @Test
+    void assignIncidentAssignsExistingUserSuccessfully() {
+
+        Incident incident = new Incident();
+        incident.setId(20L);
+        incident.setTitle("Database unreachable");
+        incident.setDescription("Database connection failed");
+        incident.setStatus(IncidentStatus.OPEN);
+
+        User user = new User();
+        user.setId(2L);
+        user.setName("Test Admin");
+        user.setEmail("admin@test.com");
+
+        when(incidentRepository.findById(20L))
+                .thenReturn(Optional.of(incident));
+
+        when(userRepository.findById(2L))
+                .thenReturn(Optional.of(user));
+
+        when(incidentRepository.save(any(Incident.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        IncidentResponse response = incidentService.assignIncident(
+                20L,
+                new AssignIncidentRequest(2L)
+        );
+
+        assertEquals(2L, response.assignedUserId());
+        assertEquals("Test Admin", response.assignedUserName());
+        assertEquals("admin@test.com", response.assignedUserEmail());
+
+        verify(incidentRepository).save(incident);
+    }
+
+    @Test
+    void assignIncidentThrowsWhenUserDoesNotExist() {
+
+        Incident incident = new Incident();
+        incident.setId(20L);
+
+        when(incidentRepository.findById(20L))
+                .thenReturn(Optional.of(incident));
+
+        when(userRepository.findById(99L))
+                .thenReturn(Optional.empty());
+
+        assertThrows(
+                ResourceNotFoundException.class,
+                () -> incidentService.assignIncident(
+                        20L,
+                        new AssignIncidentRequest(99L)
+                )
+        );
+    }
+
+    @Test
+    void assignIncidentThrowsWhenIncidentDoesNotExist() {
+
+        when(incidentRepository.findById(99L))
+                .thenReturn(Optional.empty());
+
+        assertThrows(
+                ResourceNotFoundException.class,
+                () -> incidentService.assignIncident(
+                        99L,
+                        new AssignIncidentRequest(2L)
+                )
+        );
     }
 }

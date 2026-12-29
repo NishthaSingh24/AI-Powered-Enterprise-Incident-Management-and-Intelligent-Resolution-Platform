@@ -3,6 +3,7 @@ package com.nishtha.incident_management.security;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
@@ -39,12 +40,17 @@ public class SecurityConfig {
                         ).permitAll()
 
                         .requestMatchers(
-                                org.springframework.http.HttpMethod.PATCH,
+                                HttpMethod.PATCH,
                                 "/api/incidents/*/status"
                         ).hasRole("ADMIN")
 
                         .requestMatchers(
-                                org.springframework.http.HttpMethod.DELETE,
+                                HttpMethod.PATCH,
+                                "/api/incidents/*/assign"
+                        ).hasRole("ADMIN")
+
+                        .requestMatchers(
+                                HttpMethod.DELETE,
                                 "/api/incidents/*"
                         ).hasRole("ADMIN")
 

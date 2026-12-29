@@ -17,6 +17,9 @@ import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.validation.constraints.NotBlank;
 import java.time.LocalDateTime;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
 
 @Entity
 public class Incident {
@@ -51,6 +54,10 @@ public class Incident {
 
     @Column(length = 100)
     private String assignedTeam;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "assigned_user_id")
+    private User assignedUser;
 
     @Column(length = 2000)
     private String resolutionNotes;
@@ -128,6 +135,13 @@ public class Incident {
 
     public String getAssignedTeam() {
         return assignedTeam;
+    }
+    public User getAssignedUser() {
+        return assignedUser;
+    }
+
+    public void setAssignedUser(User assignedUser) {
+        this.assignedUser = assignedUser;
     }
 
     public void setAssignedTeam(String assignedTeam) {

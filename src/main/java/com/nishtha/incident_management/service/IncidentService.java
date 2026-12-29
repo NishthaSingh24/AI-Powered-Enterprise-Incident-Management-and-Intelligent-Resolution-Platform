@@ -5,10 +5,12 @@ import com.nishtha.incident_management.ai.IncidentClassificationResult;
 import com.nishtha.incident_management.ai.IncidentClassificationService;
 import com.nishtha.incident_management.ai.IncidentResolutionService;
 import com.nishtha.incident_management.ai.IncidentResolutionSuggestion;
+import com.nishtha.incident_management.dto.AssignIncidentRequest;
 import com.nishtha.incident_management.dto.CreateIncidentRequest;
 import com.nishtha.incident_management.dto.IncidentResponse;
 import com.nishtha.incident_management.dto.UpdateIncidentStatusRequest;
 import com.nishtha.incident_management.entity.Incident;
+import com.nishtha.incident_management.entity.User;
 import com.nishtha.incident_management.enums.IncidentCategory;
 import com.nishtha.incident_management.enums.IncidentDepartment;
 import com.nishtha.incident_management.enums.IncidentPriority;
@@ -16,6 +18,7 @@ import com.nishtha.incident_management.enums.IncidentStatus;
 import com.nishtha.incident_management.exception.InvalidStatusTransitionException;
 import com.nishtha.incident_management.exception.ResourceNotFoundException;
 import com.nishtha.incident_management.repository.IncidentRepository;
+import com.nishtha.incident_management.repository.UserRepository;
 import com.nishtha.incident_management.routing.IncidentRoutingService;
 
 import jakarta.persistence.criteria.Predicate;
@@ -43,17 +46,20 @@ public class IncidentService {
             createTransitionMap();
 
     private final IncidentRepository incidentRepository;
+    private final UserRepository userRepository;
     private final IncidentClassificationService classificationService;
     private final IncidentRoutingService routingService;
     private final IncidentResolutionService resolutionService;
 
     public IncidentService(
             IncidentRepository incidentRepository,
+            UserRepository userRepository,
             IncidentClassificationService classificationService,
             IncidentRoutingService routingService,
             IncidentResolutionService resolutionService) {
 
         this.incidentRepository = incidentRepository;
+        this.userRepository = userRepository;
         this.classificationService = classificationService;
         this.routingService = routingService;
         this.resolutionService = resolutionService;
@@ -169,6 +175,26 @@ public class IncidentService {
         }
 
         Incident updated = incidentRepository.save(incident);
+        return IncidentResponse.from(updated);
+    }
+
+    @Transactional
+    public IncidentResponse assignIncident(
+            Long incidentId,
+            AssignIncidentRequest request) {
+
+        Incident incident = findIncidentOrThrow(incidentId);
+
+        User user = userRepository.findById(request.userId())
+                .orElseThrow(() ->
+                        new ResourceNotFoundException(
+                                "User not found with id: " + request.userId()
+                        ));
+
+        incident.setAssignedUser(user);
+
+        Incident updated = incidentRepository.save(incident);
+
         return IncidentResponse.from(updated);
     }
 
