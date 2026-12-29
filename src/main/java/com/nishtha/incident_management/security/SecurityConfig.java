@@ -1,4 +1,3 @@
-
 package com.nishtha.incident_management.security;
 
 import org.springframework.context.annotation.Bean;
@@ -34,11 +33,13 @@ public class SecurityConfig {
                         )
                 )
                 .authorizeHttpRequests(auth -> auth
+
                         .requestMatchers(
                                 "/api/auth/register",
                                 "/api/auth/login"
                         ).permitAll()
 
+                        // Incident management permissions
                         .requestMatchers(
                                 HttpMethod.PATCH,
                                 "/api/incidents/*/status"
@@ -54,6 +55,18 @@ public class SecurityConfig {
                                 "/api/incidents/*"
                         ).hasRole("ADMIN")
 
+                        // SLA policy management permissions
+                        .requestMatchers(
+                                HttpMethod.POST,
+                                "/api/sla-policies"
+                        ).hasRole("ADMIN")
+
+                        .requestMatchers(
+                                HttpMethod.PUT,
+                                "/api/sla-policies/*"
+                        ).hasRole("ADMIN")
+
+                        // All other endpoints require authentication
                         .anyRequest().authenticated()
                 )
                 .httpBasic(AbstractHttpConfigurer::disable)

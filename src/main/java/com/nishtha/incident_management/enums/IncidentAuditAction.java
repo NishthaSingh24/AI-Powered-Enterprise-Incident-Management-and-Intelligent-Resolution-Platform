@@ -5,5 +5,6 @@ public enum IncidentAuditAction {
     STATUS_CHANGED,
     ASSIGNED,
     REASSIGNED,
+    ESCALATED,
     DELETED
 }

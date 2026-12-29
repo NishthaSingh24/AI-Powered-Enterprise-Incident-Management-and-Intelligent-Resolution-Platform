@@ -52,6 +52,8 @@ public class IncidentService {
     private final IncidentRoutingService routingService;
     private final IncidentResolutionService resolutionService;
     private final IncidentAuditService auditService;
+    private final IncidentSlaService incidentSlaService;
+    private final IncidentNotificationService notificationService;
 
     public IncidentService(
             IncidentRepository incidentRepository,
@@ -59,7 +61,9 @@ public class IncidentService {
             IncidentClassificationService classificationService,
             IncidentRoutingService routingService,
             IncidentResolutionService resolutionService,
-            IncidentAuditService auditService) {
+            IncidentAuditService auditService,
+            IncidentSlaService incidentSlaService,
+            IncidentNotificationService notificationService) {
 
         this.incidentRepository = incidentRepository;
         this.userRepository = userRepository;
@@ -67,6 +71,8 @@ public class IncidentService {
         this.routingService = routingService;
         this.resolutionService = resolutionService;
         this.auditService = auditService;
+        this.incidentSlaService = incidentSlaService;
+        this.notificationService = notificationService;
     }
 
     @Transactional
@@ -88,6 +94,8 @@ public class IncidentService {
         incident.setAssignedTeam(assignedTeam);
 
         Incident saved = incidentRepository.save(incident);
+
+        incidentSlaService.createSlaForIncident(saved);
 
         auditService.recordAudit(
                 saved.getId(),
@@ -181,8 +189,15 @@ public class IncidentService {
             if (incident.getResolvedAt() == null) {
                 incident.setResolvedAt(LocalDateTime.now());
             }
+
+            incidentSlaService.recordResolution(id);
+
         } else {
             incident.setResolvedAt(null);
+        }
+
+        if (targetStatus == IncidentStatus.IN_PROGRESS) {
+            incidentSlaService.recordFirstResponse(id);
         }
 
         Incident updated = incidentRepository.save(incident);
@@ -194,6 +209,19 @@ public class IncidentService {
                     currentStatus.name(),
                     targetStatus.name()
             );
+
+            User assignedUser = updated.getAssignedUser();
+
+            if (assignedUser != null) {
+                notificationService.createNotification(
+                        assignedUser,
+                        updated,
+                        "STATUS_CHANGED",
+                        "Incident #" + updated.getId()
+                                + " status changed from " + currentStatus
+                                + " to " + targetStatus + "."
+                );
+            }
         }
 
         return IncidentResponse.from(updated);
@@ -240,6 +268,16 @@ public class IncidentService {
             );
         }
 
+        if (previousUser == null || !previousUser.getId().equals(user.getId())) {
+            notificationService.createNotification(
+                    user,
+                    updated,
+                    "ASSIGNED",
+                    "Incident #" + updated.getId()
+                            + " has been assigned to you: " + updated.getTitle()
+            );
+        }
+
         return IncidentResponse.from(updated);
     }
 
@@ -255,6 +293,8 @@ public class IncidentService {
                         + ", Status: " + incident.getStatus(),
                 null
         );
+
+        incidentSlaService.deleteSlaForIncident(id);
 
         incidentRepository.delete(incident);
     }
