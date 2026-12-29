@@ -1,3 +1,4 @@
+
 package com.nishtha.incident_management.dto;
 
 import com.nishtha.incident_management.entity.Incident;
@@ -6,6 +7,7 @@ import com.nishtha.incident_management.enums.IncidentDepartment;
 import com.nishtha.incident_management.enums.IncidentPriority;
 import com.nishtha.incident_management.enums.IncidentSeverity;
 import com.nishtha.incident_management.enums.IncidentStatus;
+
 import java.time.LocalDateTime;
 
 /**
@@ -20,6 +22,7 @@ public record IncidentResponse(
         IncidentSeverity severity,
         IncidentCategory category,
         IncidentDepartment department,
+        String assignedTeam,
         String resolutionNotes,
         LocalDateTime createdAt,
         LocalDateTime updatedAt,
@@ -36,6 +39,7 @@ public record IncidentResponse(
                 incident.getSeverity(),
                 incident.getCategory(),
                 incident.getDepartment(),
+                incident.getAssignedTeam(),
                 incident.getResolutionNotes(),
                 incident.getCreatedAt(),
                 incident.getUpdatedAt(),

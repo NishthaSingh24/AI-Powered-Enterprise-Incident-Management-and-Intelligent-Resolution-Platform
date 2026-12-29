@@ -1,7 +1,10 @@
+
 package com.nishtha.incident_management.service;
 
 import com.nishtha.incident_management.ai.IncidentClassificationResult;
 import com.nishtha.incident_management.ai.IncidentClassificationService;
+import com.nishtha.incident_management.ai.IncidentResolutionService;
+import com.nishtha.incident_management.ai.IncidentResolutionSuggestion;
 import com.nishtha.incident_management.dto.CreateIncidentRequest;
 import com.nishtha.incident_management.dto.IncidentResponse;
 import com.nishtha.incident_management.dto.UpdateIncidentStatusRequest;
@@ -13,7 +16,10 @@ import com.nishtha.incident_management.enums.IncidentStatus;
 import com.nishtha.incident_management.exception.InvalidStatusTransitionException;
 import com.nishtha.incident_management.exception.ResourceNotFoundException;
 import com.nishtha.incident_management.repository.IncidentRepository;
+import com.nishtha.incident_management.routing.IncidentRoutingService;
+
 import jakarta.persistence.criteria.Predicate;
+
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.EnumMap;
@@ -21,6 +27,7 @@ import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+
 import org.springframework.data.domain.Sort;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -32,33 +39,55 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class IncidentService {
 
-    private static final Map<IncidentStatus, Set<IncidentStatus>> ALLOWED_TRANSITIONS = createTransitionMap();
+    private static final Map<IncidentStatus, Set<IncidentStatus>> ALLOWED_TRANSITIONS =
+            createTransitionMap();
 
     private final IncidentRepository incidentRepository;
     private final IncidentClassificationService classificationService;
+    private final IncidentRoutingService routingService;
+    private final IncidentResolutionService resolutionService;
 
     public IncidentService(
             IncidentRepository incidentRepository,
-            IncidentClassificationService classificationService) {
+            IncidentClassificationService classificationService,
+            IncidentRoutingService routingService,
+            IncidentResolutionService resolutionService) {
+
         this.incidentRepository = incidentRepository;
         this.classificationService = classificationService;
+        this.routingService = routingService;
+        this.resolutionService = resolutionService;
     }
 
     @Transactional
     public IncidentResponse createIncident(CreateIncidentRequest request) {
+
         Incident incident = new Incident();
         incident.setTitle(request.title().trim());
         incident.setDescription(request.description().trim());
         incident.setStatus(IncidentStatus.OPEN);
 
         IncidentClassificationResult result = classificationService.classify(incident);
+
         incident.setCategory(result.getCategory());
         incident.setDepartment(result.getDepartment());
         incident.setPriority(result.getPriority());
         incident.setSeverity(result.getSeverity());
 
+        String assignedTeam = routingService.assignTeam(result.getCategory());
+        incident.setAssignedTeam(assignedTeam);
+
         Incident saved = incidentRepository.save(incident);
+
         return IncidentResponse.from(saved);
+    }
+
+    @Transactional(readOnly = true)
+    public IncidentResolutionSuggestion getResolutionSuggestion(Long id) {
+
+        Incident incident = findIncidentOrThrow(id);
+
+        return resolutionService.generateSuggestion(incident);
     }
 
     @Transactional(readOnly = true)
@@ -106,23 +135,32 @@ public class IncidentService {
     }
 
     @Transactional
-    public IncidentResponse updateIncidentStatus(Long id, UpdateIncidentStatusRequest request) {
+    public IncidentResponse updateIncidentStatus(
+            Long id, UpdateIncidentStatusRequest request) {
+
         Incident incident = findIncidentOrThrow(id);
         IncidentStatus currentStatus = incident.getStatus();
         IncidentStatus targetStatus = request.status();
 
-        if (currentStatus != targetStatus && !isTransitionAllowed(currentStatus, targetStatus)) {
+        if (currentStatus != targetStatus
+                && !isTransitionAllowed(currentStatus, targetStatus)) {
+
             throw new InvalidStatusTransitionException(
-                    "Cannot transition incident status from " + currentStatus + " to " + targetStatus
+                    "Cannot transition incident status from "
+                            + currentStatus + " to " + targetStatus
             );
         }
 
         incident.setStatus(targetStatus);
-        if (request.resolutionNotes() != null && !request.resolutionNotes().isBlank()) {
+
+        if (request.resolutionNotes() != null
+                && !request.resolutionNotes().isBlank()) {
             incident.setResolutionNotes(request.resolutionNotes().trim());
         }
 
-        if (targetStatus == IncidentStatus.RESOLVED || targetStatus == IncidentStatus.CLOSED) {
+        if (targetStatus == IncidentStatus.RESOLVED
+                || targetStatus == IncidentStatus.CLOSED) {
+
             if (incident.getResolvedAt() == null) {
                 incident.setResolvedAt(LocalDateTime.now());
             }
@@ -136,31 +174,56 @@ public class IncidentService {
 
     @Transactional
     public void deleteIncident(Long id) {
+
         if (!incidentRepository.existsById(id)) {
-            throw new ResourceNotFoundException("Incident not found with id: " + id);
+            throw new ResourceNotFoundException(
+                    "Incident not found with id: " + id
+            );
         }
+
         incidentRepository.deleteById(id);
     }
 
     private Incident findIncidentOrThrow(Long id) {
         return incidentRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Incident not found with id: " + id));
+                .orElseThrow(() ->
+                        new ResourceNotFoundException(
+                                "Incident not found with id: " + id
+                        ));
     }
 
-    private boolean isTransitionAllowed(IncidentStatus from, IncidentStatus to) {
+    private boolean isTransitionAllowed(
+            IncidentStatus from, IncidentStatus to) {
         return ALLOWED_TRANSITIONS.getOrDefault(from, Set.of()).contains(to);
     }
 
     private static Map<IncidentStatus, Set<IncidentStatus>> createTransitionMap() {
-        Map<IncidentStatus, Set<IncidentStatus>> transitions = new EnumMap<>(IncidentStatus.class);
+
+        Map<IncidentStatus, Set<IncidentStatus>> transitions =
+                new EnumMap<>(IncidentStatus.class);
+
         transitions.put(IncidentStatus.OPEN, EnumSet.of(
-                IncidentStatus.IN_PROGRESS, IncidentStatus.RESOLVED, IncidentStatus.CLOSED));
+                IncidentStatus.IN_PROGRESS,
+                IncidentStatus.RESOLVED,
+                IncidentStatus.CLOSED
+        ));
+
         transitions.put(IncidentStatus.IN_PROGRESS, EnumSet.of(
-                IncidentStatus.OPEN, IncidentStatus.RESOLVED, IncidentStatus.CLOSED));
+                IncidentStatus.OPEN,
+                IncidentStatus.RESOLVED,
+                IncidentStatus.CLOSED
+        ));
+
         transitions.put(IncidentStatus.RESOLVED, EnumSet.of(
-                IncidentStatus.OPEN, IncidentStatus.IN_PROGRESS, IncidentStatus.CLOSED));
+                IncidentStatus.OPEN,
+                IncidentStatus.IN_PROGRESS,
+                IncidentStatus.CLOSED
+        ));
+
         transitions.put(IncidentStatus.CLOSED, EnumSet.of(
-                IncidentStatus.OPEN));
+                IncidentStatus.OPEN
+        ));
+
         return transitions;
     }
 }

@@ -1,5 +1,7 @@
+
 package com.nishtha.incident_management.controller;
 
+import com.nishtha.incident_management.ai.IncidentResolutionSuggestion;
 import com.nishtha.incident_management.dto.CreateIncidentRequest;
 import com.nishtha.incident_management.dto.IncidentResponse;
 import com.nishtha.incident_management.dto.UpdateIncidentStatusRequest;
@@ -34,12 +36,16 @@ public class IncidentController {
     }
 
     @PostMapping
-    public ResponseEntity<IncidentResponse> createIncident(@Valid @RequestBody CreateIncidentRequest request) {
+    public ResponseEntity<IncidentResponse> createIncident(
+            @Valid @RequestBody CreateIncidentRequest request) {
+
         IncidentResponse created = incidentService.createIncident(request);
+
         URI location = ServletUriComponentsBuilder.fromCurrentRequest()
                 .path("/{id}")
                 .buildAndExpand(created.id())
                 .toUri();
+
         return ResponseEntity.created(location).body(created);
     }
 
@@ -53,20 +59,36 @@ public class IncidentController {
             @RequestParam(defaultValue = "10") int size) {
 
         return ResponseEntity.ok(
-                incidentService.getIncidents(status, department, priority, category, page, size)
+                incidentService.getIncidents(
+                        status, department, priority, category, page, size
+                )
         );
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<IncidentResponse> getIncidentById(@PathVariable Long id) {
+    public ResponseEntity<IncidentResponse> getIncidentById(
+            @PathVariable Long id) {
+
         return ResponseEntity.ok(incidentService.getIncidentById(id));
+    }
+
+    @GetMapping("/{id}/resolution-suggestion")
+    public ResponseEntity<IncidentResolutionSuggestion> getResolutionSuggestion(
+            @PathVariable Long id) {
+
+        return ResponseEntity.ok(
+                incidentService.getResolutionSuggestion(id)
+        );
     }
 
     @PatchMapping("/{id}/status")
     public ResponseEntity<IncidentResponse> updateIncidentStatus(
             @PathVariable Long id,
             @Valid @RequestBody UpdateIncidentStatusRequest request) {
-        return ResponseEntity.ok(incidentService.updateIncidentStatus(id, request));
+
+        return ResponseEntity.ok(
+                incidentService.updateIncidentStatus(id, request)
+        );
     }
 
     @DeleteMapping("/{id}")

@@ -1,3 +1,4 @@
+
 package com.nishtha.incident_management.controller;
 
 import static org.mockito.ArgumentMatchers.any;
@@ -23,15 +24,17 @@ import com.nishtha.incident_management.enums.IncidentStatus;
 import com.nishtha.incident_management.exception.InvalidStatusTransitionException;
 import com.nishtha.incident_management.exception.ResourceNotFoundException;
 import com.nishtha.incident_management.service.IncidentService;
+
 import java.time.LocalDateTime;
 import java.util.List;
+
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.data.domain.PageImpl;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.data.domain.PageImpl;
 
 @WebMvcTest(IncidentController.class)
 class IncidentControllerTest {
@@ -44,8 +47,11 @@ class IncidentControllerTest {
 
     @Test
     void createIncidentReturnsCreatedWithLocation() throws Exception {
+
         IncidentResponse response = sampleResponse(1L, IncidentStatus.OPEN);
-        when(incidentService.createIncident(any(CreateIncidentRequest.class))).thenReturn(response);
+
+        when(incidentService.createIncident(any(CreateIncidentRequest.class)))
+                .thenReturn(response);
 
         mockMvc.perform(post("/api/incidents")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -59,11 +65,13 @@ class IncidentControllerTest {
                 .andExpect(header().string("Location", "http://localhost/api/incidents/1"))
                 .andExpect(jsonPath("$.id").value(1))
                 .andExpect(jsonPath("$.status").value("OPEN"))
-                .andExpect(jsonPath("$.category").value("DATABASE"));
+                .andExpect(jsonPath("$.category").value("DATABASE"))
+                .andExpect(jsonPath("$.assignedTeam").value("Database Support Team"));
     }
 
     @Test
     void createIncidentWithBlankFieldsReturnsStructuredValidationError() throws Exception {
+
         mockMvc.perform(post("/api/incidents")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -80,6 +88,7 @@ class IncidentControllerTest {
 
     @Test
     void getIncidentsSupportsQueryFilters() throws Exception {
+
         IncidentResponse response = sampleResponse(2L, IncidentStatus.OPEN);
 
         when(incidentService.getIncidents(
@@ -96,11 +105,13 @@ class IncidentControllerTest {
                         .param("department", "DATABASE"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content[0].id").value(2))
-                .andExpect(jsonPath("$.content[0].department").value("DATABASE"));
+                .andExpect(jsonPath("$.content[0].department").value("DATABASE"))
+                .andExpect(jsonPath("$.content[0].assignedTeam").value("Database Support Team"));
     }
 
     @Test
     void getIncidentByIdReturnsNotFoundWhenMissing() throws Exception {
+
         when(incidentService.getIncidentById(404L))
                 .thenThrow(new ResourceNotFoundException("Incident not found with id: 404"));
 
@@ -112,7 +123,10 @@ class IncidentControllerTest {
 
     @Test
     void updateStatusReturnsBadRequestOnInvalidTransition() throws Exception {
-        when(incidentService.updateIncidentStatus(eq(1L), any(UpdateIncidentStatusRequest.class)))
+
+        when(incidentService.updateIncidentStatus(
+                eq(1L),
+                any(UpdateIncidentStatusRequest.class)))
                 .thenThrow(new InvalidStatusTransitionException(
                         "Cannot transition incident status from CLOSED to IN_PROGRESS"));
 
@@ -129,6 +143,7 @@ class IncidentControllerTest {
 
     @Test
     void deleteIncidentReturnsNoContent() throws Exception {
+
         doNothing().when(incidentService).deleteIncident(1L);
 
         mockMvc.perform(delete("/api/incidents/1"))
@@ -136,7 +151,9 @@ class IncidentControllerTest {
     }
 
     private IncidentResponse sampleResponse(Long id, IncidentStatus status) {
+
         LocalDateTime now = LocalDateTime.now();
+
         return new IncidentResponse(
                 id,
                 "Database unreachable",
@@ -146,6 +163,7 @@ class IncidentControllerTest {
                 IncidentSeverity.CRITICAL,
                 IncidentCategory.DATABASE,
                 IncidentDepartment.DATABASE,
+                "Database Support Team",
                 null,
                 now,
                 now,

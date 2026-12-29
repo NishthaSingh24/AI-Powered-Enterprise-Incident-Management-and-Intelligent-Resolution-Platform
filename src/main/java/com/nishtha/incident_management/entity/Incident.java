@@ -1,3 +1,4 @@
+
 package com.nishtha.incident_management.entity;
 
 import com.nishtha.incident_management.enums.IncidentCategory;
@@ -47,6 +48,9 @@ public class Incident {
 
     @Enumerated(EnumType.STRING)
     private IncidentDepartment department;
+
+    @Column(length = 100)
+    private String assignedTeam;
 
     @Column(length = 2000)
     private String resolutionNotes;
@@ -122,6 +126,14 @@ public class Incident {
         this.department = department;
     }
 
+    public String getAssignedTeam() {
+        return assignedTeam;
+    }
+
+    public void setAssignedTeam(String assignedTeam) {
+        this.assignedTeam = assignedTeam;
+    }
+
     public String getResolutionNotes() {
         return resolutionNotes;
     }
@@ -157,12 +169,15 @@ public class Incident {
     @PrePersist
     protected void onCreate() {
         LocalDateTime now = LocalDateTime.now();
+
         if (createdAt == null) {
             createdAt = now;
         }
+
         if (status == null) {
             status = IncidentStatus.OPEN;
         }
+
         updatedAt = now;
     }
 
