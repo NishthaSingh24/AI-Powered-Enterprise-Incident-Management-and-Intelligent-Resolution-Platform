@@ -71,6 +71,9 @@ class IncidentServiceTest {
     @Mock
     private IncidentNotificationService notificationService;
 
+    @Mock
+    private IncidentAttachmentService attachmentService;
+
     @InjectMocks
     private IncidentService incidentService;
 

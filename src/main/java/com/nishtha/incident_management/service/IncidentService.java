@@ -54,6 +54,7 @@ public class IncidentService {
     private final IncidentAuditService auditService;
     private final IncidentSlaService incidentSlaService;
     private final IncidentNotificationService notificationService;
+    private final IncidentAttachmentService attachmentService;
 
     public IncidentService(
             IncidentRepository incidentRepository,
@@ -63,7 +64,8 @@ public class IncidentService {
             IncidentResolutionService resolutionService,
             IncidentAuditService auditService,
             IncidentSlaService incidentSlaService,
-            IncidentNotificationService notificationService) {
+            IncidentNotificationService notificationService,
+            IncidentAttachmentService attachmentService) {
 
         this.incidentRepository = incidentRepository;
         this.userRepository = userRepository;
@@ -73,6 +75,7 @@ public class IncidentService {
         this.auditService = auditService;
         this.incidentSlaService = incidentSlaService;
         this.notificationService = notificationService;
+        this.attachmentService = attachmentService;
     }
 
     @Transactional
@@ -293,6 +296,8 @@ public class IncidentService {
                         + ", Status: " + incident.getStatus(),
                 null
         );
+
+        attachmentService.deleteAllAttachmentsForIncident(id);
 
         incidentSlaService.deleteSlaForIncident(id);
 
