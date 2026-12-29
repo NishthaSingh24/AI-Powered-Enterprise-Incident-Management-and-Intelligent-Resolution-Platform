@@ -193,6 +193,45 @@ class IncidentServiceTest {
     }
 
     @Test
+    void updateStatusFromClosedToOpenThrows() {
+
+        Incident incident = new Incident();
+        incident.setId(12L);
+        incident.setStatus(IncidentStatus.CLOSED);
+
+        when(incidentRepository.findById(12L))
+                .thenReturn(Optional.of(incident));
+
+        assertThrows(
+                InvalidStatusTransitionException.class,
+                () -> incidentService.updateIncidentStatus(
+                        12L,
+                        new UpdateIncidentStatusRequest(IncidentStatus.OPEN, null)
+                )
+        );
+    }
+
+    @Test
+    void updateStatusFromClosedToResolvedThrows() {
+
+        Incident incident = new Incident();
+        incident.setId(13L);
+        incident.setStatus(IncidentStatus.CLOSED);
+
+        when(incidentRepository.findById(13L))
+                .thenReturn(Optional.of(incident));
+
+        assertThrows(
+                InvalidStatusTransitionException.class,
+                () -> incidentService.updateIncidentStatus(
+                        13L,
+                        new UpdateIncidentStatusRequest(IncidentStatus.RESOLVED, null)
+                )
+        );
+    }
+
+
+    @Test
     void deleteIncidentDeletesExistingRecord() {
 
         when(incidentRepository.existsById(3L)).thenReturn(true);

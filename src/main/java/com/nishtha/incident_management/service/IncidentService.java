@@ -246,9 +246,8 @@ public class IncidentService {
                 IncidentStatus.CLOSED
         ));
 
-        transitions.put(IncidentStatus.CLOSED, EnumSet.of(
-                IncidentStatus.OPEN
-        ));
+        // CLOSED is terminal: no further status transitions are allowed.
+        transitions.put(IncidentStatus.CLOSED, EnumSet.noneOf(IncidentStatus.class));
 
         return transitions;
     }
