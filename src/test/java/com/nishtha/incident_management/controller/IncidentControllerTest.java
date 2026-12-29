@@ -16,8 +16,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.nishtha.incident_management.dto.AssignIncidentRequest;
 import com.nishtha.incident_management.dto.CreateIncidentRequest;
+import com.nishtha.incident_management.dto.IncidentAuditResponse;
 import com.nishtha.incident_management.dto.IncidentResponse;
 import com.nishtha.incident_management.dto.UpdateIncidentStatusRequest;
+import com.nishtha.incident_management.enums.IncidentAuditAction;
 import com.nishtha.incident_management.enums.IncidentCategory;
 import com.nishtha.incident_management.enums.IncidentDepartment;
 import com.nishtha.incident_management.enums.IncidentPriority;
@@ -129,6 +131,37 @@ class IncidentControllerTest {
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.status").value(404))
                 .andExpect(jsonPath("$.message").value("Incident not found with id: 404"));
+    }
+
+    @Test
+    void getIncidentHistoryReturnsAuditRecords() throws Exception {
+
+        LocalDateTime now = LocalDateTime.now();
+
+        IncidentAuditResponse auditResponse = new IncidentAuditResponse(
+                1L,
+                1L,
+                IncidentAuditAction.CREATED,
+                null,
+                "Title: Database unreachable, Status: OPEN",
+                1L,
+                "Test Admin",
+                "admin@test.com",
+                now
+        );
+
+        when(incidentService.getIncidentHistory(1L))
+                .thenReturn(List.of(auditResponse));
+
+        mockMvc.perform(get("/api/incidents/1/history"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].id").value(1))
+                .andExpect(jsonPath("$[0].incidentId").value(1))
+                .andExpect(jsonPath("$[0].action").value("CREATED"))
+                .andExpect(jsonPath("$[0].changedByName").value("Test Admin"))
+                .andExpect(jsonPath("$[0].changedByEmail").value("admin@test.com"));
+
+        verify(incidentService).getIncidentHistory(1L);
     }
 
     @Test

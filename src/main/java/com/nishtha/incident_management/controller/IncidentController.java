@@ -4,6 +4,7 @@ package com.nishtha.incident_management.controller;
 import com.nishtha.incident_management.ai.IncidentResolutionSuggestion;
 import com.nishtha.incident_management.dto.AssignIncidentRequest;
 import com.nishtha.incident_management.dto.CreateIncidentRequest;
+import com.nishtha.incident_management.dto.IncidentAuditResponse;
 import com.nishtha.incident_management.dto.IncidentResponse;
 import com.nishtha.incident_management.dto.UpdateIncidentStatusRequest;
 import com.nishtha.incident_management.enums.IncidentCategory;
@@ -14,6 +15,7 @@ import com.nishtha.incident_management.service.IncidentService;
 
 import jakarta.validation.Valid;
 import java.net.URI;
+import java.util.List;
 
 import org.springframework.data.domain.Page;
 import org.springframework.http.ResponseEntity;
@@ -73,6 +75,15 @@ public class IncidentController {
             @PathVariable Long id) {
 
         return ResponseEntity.ok(incidentService.getIncidentById(id));
+    }
+
+    @GetMapping("/{id}/history")
+    public ResponseEntity<List<IncidentAuditResponse>> getIncidentHistory(
+            @PathVariable Long id) {
+
+        return ResponseEntity.ok(
+                incidentService.getIncidentHistory(id)
+        );
     }
 
     @GetMapping("/{id}/resolution-suggestion")

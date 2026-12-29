@@ -11,6 +11,7 @@ import com.nishtha.incident_management.dto.IncidentResponse;
 import com.nishtha.incident_management.dto.UpdateIncidentStatusRequest;
 import com.nishtha.incident_management.entity.Incident;
 import com.nishtha.incident_management.entity.User;
+import com.nishtha.incident_management.enums.IncidentAuditAction;
 import com.nishtha.incident_management.enums.IncidentCategory;
 import com.nishtha.incident_management.enums.IncidentDepartment;
 import com.nishtha.incident_management.enums.IncidentPriority;
@@ -50,19 +51,22 @@ public class IncidentService {
     private final IncidentClassificationService classificationService;
     private final IncidentRoutingService routingService;
     private final IncidentResolutionService resolutionService;
+    private final IncidentAuditService auditService;
 
     public IncidentService(
             IncidentRepository incidentRepository,
             UserRepository userRepository,
             IncidentClassificationService classificationService,
             IncidentRoutingService routingService,
-            IncidentResolutionService resolutionService) {
+            IncidentResolutionService resolutionService,
+            IncidentAuditService auditService) {
 
         this.incidentRepository = incidentRepository;
         this.userRepository = userRepository;
         this.classificationService = classificationService;
         this.routingService = routingService;
         this.resolutionService = resolutionService;
+        this.auditService = auditService;
     }
 
     @Transactional
@@ -84,6 +88,13 @@ public class IncidentService {
         incident.setAssignedTeam(assignedTeam);
 
         Incident saved = incidentRepository.save(incident);
+
+        auditService.recordAudit(
+                saved.getId(),
+                IncidentAuditAction.CREATED,
+                null,
+                "Title: " + saved.getTitle() + ", Status: " + saved.getStatus()
+        );
 
         return IncidentResponse.from(saved);
     }
@@ -175,6 +186,16 @@ public class IncidentService {
         }
 
         Incident updated = incidentRepository.save(incident);
+
+        if (currentStatus != targetStatus) {
+            auditService.recordAudit(
+                    updated.getId(),
+                    IncidentAuditAction.STATUS_CHANGED,
+                    currentStatus.name(),
+                    targetStatus.name()
+            );
+        }
+
         return IncidentResponse.from(updated);
     }
 
@@ -184,6 +205,8 @@ public class IncidentService {
             AssignIncidentRequest request) {
 
         Incident incident = findIncidentOrThrow(incidentId);
+
+        User previousUser = incident.getAssignedUser();
 
         User user = userRepository.findById(request.userId())
                 .orElseThrow(() ->
@@ -195,19 +218,52 @@ public class IncidentService {
 
         Incident updated = incidentRepository.save(incident);
 
+        String oldValue = previousUser == null
+                ? "Unassigned"
+                : previousUser.getName() + " (" + previousUser.getEmail() + ")";
+
+        String newValue = user.getName() + " (" + user.getEmail() + ")";
+
+        if (previousUser == null) {
+            auditService.recordAudit(
+                    updated.getId(),
+                    IncidentAuditAction.ASSIGNED,
+                    oldValue,
+                    newValue
+            );
+        } else if (!previousUser.getId().equals(user.getId())) {
+            auditService.recordAudit(
+                    updated.getId(),
+                    IncidentAuditAction.REASSIGNED,
+                    oldValue,
+                    newValue
+            );
+        }
+
         return IncidentResponse.from(updated);
     }
 
     @Transactional
     public void deleteIncident(Long id) {
 
-        if (!incidentRepository.existsById(id)) {
-            throw new ResourceNotFoundException(
-                    "Incident not found with id: " + id
-            );
-        }
+        Incident incident = findIncidentOrThrow(id);
 
-        incidentRepository.deleteById(id);
+        auditService.recordAudit(
+                incident.getId(),
+                IncidentAuditAction.DELETED,
+                "Title: " + incident.getTitle()
+                        + ", Status: " + incident.getStatus(),
+                null
+        );
+
+        incidentRepository.delete(incident);
+    }
+
+    @Transactional(readOnly = true)
+    public List<com.nishtha.incident_management.dto.IncidentAuditResponse>
+    getIncidentHistory(Long id) {
+
+        return auditService.getIncidentHistory(id);
     }
 
     private Incident findIncidentOrThrow(Long id) {
@@ -246,7 +302,6 @@ public class IncidentService {
                 IncidentStatus.CLOSED
         ));
 
-        // CLOSED is terminal: no further status transitions are allowed.
         transitions.put(IncidentStatus.CLOSED, EnumSet.noneOf(IncidentStatus.class));
 
         return transitions;

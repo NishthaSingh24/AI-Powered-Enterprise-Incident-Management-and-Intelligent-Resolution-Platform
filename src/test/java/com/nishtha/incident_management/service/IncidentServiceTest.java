@@ -18,6 +18,7 @@ import com.nishtha.incident_management.dto.IncidentResponse;
 import com.nishtha.incident_management.dto.UpdateIncidentStatusRequest;
 import com.nishtha.incident_management.entity.Incident;
 import com.nishtha.incident_management.entity.User;
+import com.nishtha.incident_management.enums.IncidentAuditAction;
 import com.nishtha.incident_management.enums.IncidentCategory;
 import com.nishtha.incident_management.enums.IncidentDepartment;
 import com.nishtha.incident_management.enums.IncidentPriority;
@@ -61,6 +62,9 @@ class IncidentServiceTest {
     @Mock
     private IncidentResolutionService resolutionService;
 
+    @Mock
+    private IncidentAuditService auditService;
+
     @InjectMocks
     private IncidentService incidentService;
 
@@ -100,6 +104,12 @@ class IncidentServiceTest {
         assertEquals(IncidentPriority.HIGH, response.priority());
 
         verify(routingService).assignTeam(IncidentCategory.NETWORK);
+        verify(auditService).recordAudit(
+                1L,
+                IncidentAuditAction.CREATED,
+                null,
+                "Title: VPN down, Status: OPEN"
+        );
     }
 
     @Test
@@ -165,6 +175,13 @@ class IncidentServiceTest {
         assertEquals("Patched NPE", resolved.resolutionNotes());
         assertNotNull(resolved.resolvedAt());
 
+        verify(auditService).recordAudit(
+                10L,
+                IncidentAuditAction.STATUS_CHANGED,
+                "IN_PROGRESS",
+                "RESOLVED"
+        );
+
         IncidentResponse reopened = incidentService.updateIncidentStatus(
                 10L,
                 new UpdateIncidentStatusRequest(IncidentStatus.OPEN, null)
@@ -172,6 +189,13 @@ class IncidentServiceTest {
 
         assertEquals(IncidentStatus.OPEN, reopened.status());
         assertNull(reopened.resolvedAt());
+
+        verify(auditService).recordAudit(
+                10L,
+                IncidentAuditAction.STATUS_CHANGED,
+                "RESOLVED",
+                "OPEN"
+        );
     }
 
     @Test
@@ -230,15 +254,27 @@ class IncidentServiceTest {
         );
     }
 
-
     @Test
     void deleteIncidentDeletesExistingRecord() {
 
-        when(incidentRepository.existsById(3L)).thenReturn(true);
+        Incident incident = new Incident();
+        incident.setId(3L);
+        incident.setTitle("Test incident");
+        incident.setStatus(IncidentStatus.OPEN);
+
+        when(incidentRepository.findById(3L))
+                .thenReturn(Optional.of(incident));
 
         incidentService.deleteIncident(3L);
 
-        verify(incidentRepository).deleteById(3L);
+        verify(auditService).recordAudit(
+                3L,
+                IncidentAuditAction.DELETED,
+                "Title: Test incident, Status: OPEN",
+                null
+        );
+
+        verify(incidentRepository).delete(incident);
     }
 
     @Test
@@ -274,6 +310,13 @@ class IncidentServiceTest {
         assertEquals("admin@test.com", response.assignedUserEmail());
 
         verify(incidentRepository).save(incident);
+
+        verify(auditService).recordAudit(
+                20L,
+                IncidentAuditAction.ASSIGNED,
+                "Unassigned",
+                "Test Admin (admin@test.com)"
+        );
     }
 
     @Test
