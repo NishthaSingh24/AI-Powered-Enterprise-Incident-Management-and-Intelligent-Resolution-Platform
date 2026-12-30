@@ -30,6 +30,7 @@ import com.nishtha.incident_management.exception.ResourceNotFoundException;
 import com.nishtha.incident_management.service.IncidentService;
 import com.nishtha.incident_management.security.JwtService;
 import com.nishtha.incident_management.repository.UserRepository;
+import com.nishtha.incident_management.ai.DuplicateIncidentDetectionService;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -41,6 +42,7 @@ import org.springframework.data.domain.PageImpl;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+
 
 @WebMvcTest(IncidentController.class)
 class IncidentControllerTest {
@@ -56,6 +58,9 @@ class IncidentControllerTest {
 
     @MockitoBean
     private UserRepository userRepository;
+
+    @MockitoBean
+    private DuplicateIncidentDetectionService duplicateDetectionService;
 
     @Test
     void createIncidentReturnsCreatedWithLocation() throws Exception {

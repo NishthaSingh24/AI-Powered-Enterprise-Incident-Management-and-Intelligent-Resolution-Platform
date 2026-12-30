@@ -1,12 +1,15 @@
 
 package com.nishtha.incident_management.controller;
 
+import com.nishtha.incident_management.ai.DuplicateIncidentDetectionResult;
+import com.nishtha.incident_management.ai.DuplicateIncidentDetectionService;
 import com.nishtha.incident_management.ai.IncidentResolutionSuggestion;
 import com.nishtha.incident_management.dto.AssignIncidentRequest;
 import com.nishtha.incident_management.dto.CreateIncidentRequest;
 import com.nishtha.incident_management.dto.IncidentAuditResponse;
 import com.nishtha.incident_management.dto.IncidentResponse;
 import com.nishtha.incident_management.dto.UpdateIncidentStatusRequest;
+import com.nishtha.incident_management.entity.Incident;
 import com.nishtha.incident_management.enums.IncidentCategory;
 import com.nishtha.incident_management.enums.IncidentDepartment;
 import com.nishtha.incident_management.enums.IncidentPriority;
@@ -35,9 +38,14 @@ import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 public class IncidentController {
 
     private final IncidentService incidentService;
+    private final DuplicateIncidentDetectionService duplicateDetectionService;
 
-    public IncidentController(IncidentService incidentService) {
+    public IncidentController(
+            IncidentService incidentService,
+            DuplicateIncidentDetectionService duplicateDetectionService) {
+
         this.incidentService = incidentService;
+        this.duplicateDetectionService = duplicateDetectionService;
     }
 
     @PostMapping
@@ -52,6 +60,19 @@ public class IncidentController {
                 .toUri();
 
         return ResponseEntity.created(location).body(created);
+    }
+
+    @PostMapping("/duplicates/check")
+    public ResponseEntity<DuplicateIncidentDetectionResult> checkDuplicates(
+            @Valid @RequestBody CreateIncidentRequest request) {
+
+        Incident incident = new Incident();
+        incident.setTitle(request.title());
+        incident.setDescription(request.description());
+
+        return ResponseEntity.ok(
+                duplicateDetectionService.detectDuplicates(incident)
+        );
     }
 
     @GetMapping
