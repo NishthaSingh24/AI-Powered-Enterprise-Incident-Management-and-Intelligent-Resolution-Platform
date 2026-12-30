@@ -4,6 +4,8 @@ package com.nishtha.incident_management.controller;
 import com.nishtha.incident_management.ai.DuplicateIncidentDetectionResult;
 import com.nishtha.incident_management.ai.DuplicateIncidentDetectionService;
 import com.nishtha.incident_management.ai.IncidentResolutionSuggestion;
+import com.nishtha.incident_management.ai.IncidentRootCauseAnalysis;
+import com.nishtha.incident_management.ai.IncidentRootCauseAnalysisService;
 import com.nishtha.incident_management.dto.AssignIncidentRequest;
 import com.nishtha.incident_management.dto.CreateIncidentRequest;
 import com.nishtha.incident_management.dto.IncidentAuditResponse;
@@ -39,13 +41,16 @@ public class IncidentController {
 
     private final IncidentService incidentService;
     private final DuplicateIncidentDetectionService duplicateDetectionService;
+    private final IncidentRootCauseAnalysisService rootCauseAnalysisService;
 
     public IncidentController(
             IncidentService incidentService,
-            DuplicateIncidentDetectionService duplicateDetectionService) {
+            DuplicateIncidentDetectionService duplicateDetectionService,
+            IncidentRootCauseAnalysisService rootCauseAnalysisService) {
 
         this.incidentService = incidentService;
         this.duplicateDetectionService = duplicateDetectionService;
+        this.rootCauseAnalysisService = rootCauseAnalysisService;
     }
 
     @PostMapping
@@ -113,6 +118,17 @@ public class IncidentController {
 
         return ResponseEntity.ok(
                 incidentService.getResolutionSuggestion(id)
+        );
+    }
+
+    @GetMapping("/{id}/root-cause-analysis")
+    public ResponseEntity<IncidentRootCauseAnalysis> analyzeRootCause(
+            @PathVariable Long id) {
+
+        Incident incident = incidentService.getIncidentEntityById(id);
+
+        return ResponseEntity.ok(
+                rootCauseAnalysisService.analyzeIncident(incident)
         );
     }
 

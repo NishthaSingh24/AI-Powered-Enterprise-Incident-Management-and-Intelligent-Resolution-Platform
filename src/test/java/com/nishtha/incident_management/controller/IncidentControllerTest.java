@@ -31,6 +31,7 @@ import com.nishtha.incident_management.service.IncidentService;
 import com.nishtha.incident_management.security.JwtService;
 import com.nishtha.incident_management.repository.UserRepository;
 import com.nishtha.incident_management.ai.DuplicateIncidentDetectionService;
+import com.nishtha.incident_management.ai.IncidentRootCauseAnalysisService;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -61,6 +62,9 @@ class IncidentControllerTest {
 
     @MockitoBean
     private DuplicateIncidentDetectionService duplicateDetectionService;
+
+    @MockitoBean
+    private IncidentRootCauseAnalysisService rootCauseAnalysisService;
 
     @Test
     void createIncidentReturnsCreatedWithLocation() throws Exception {

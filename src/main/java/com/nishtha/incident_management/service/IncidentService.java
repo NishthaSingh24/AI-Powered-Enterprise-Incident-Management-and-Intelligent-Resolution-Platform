@@ -162,6 +162,11 @@ public class IncidentService {
         return IncidentResponse.from(incident);
     }
 
+    @Transactional(readOnly = true)
+    public Incident getIncidentEntityById(Long id) {
+        return findIncidentOrThrow(id);
+    }
+
     @Transactional
     public IncidentResponse updateIncidentStatus(
             Long id, UpdateIncidentStatusRequest request) {
