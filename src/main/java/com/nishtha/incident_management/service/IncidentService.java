@@ -55,6 +55,7 @@ public class IncidentService {
     private final IncidentSlaService incidentSlaService;
     private final IncidentNotificationService notificationService;
     private final IncidentAttachmentService attachmentService;
+    private final KnowledgeBaseService knowledgeBaseService;
 
     public IncidentService(
             IncidentRepository incidentRepository,
@@ -65,7 +66,8 @@ public class IncidentService {
             IncidentAuditService auditService,
             IncidentSlaService incidentSlaService,
             IncidentNotificationService notificationService,
-            IncidentAttachmentService attachmentService) {
+            IncidentAttachmentService attachmentService,
+            KnowledgeBaseService knowledgeBaseService){
 
         this.incidentRepository = incidentRepository;
         this.userRepository = userRepository;
@@ -76,6 +78,7 @@ public class IncidentService {
         this.incidentSlaService = incidentSlaService;
         this.notificationService = notificationService;
         this.attachmentService = attachmentService;
+        this.knowledgeBaseService = knowledgeBaseService;
     }
 
     @Transactional
@@ -210,6 +213,17 @@ public class IncidentService {
 
         Incident updated = incidentRepository.save(incident);
 
+        if (targetStatus == IncidentStatus.RESOLVED
+                || targetStatus == IncidentStatus.CLOSED) {
+
+            knowledgeBaseService.saveResolvedIncident(updated);
+
+        } else if (currentStatus == IncidentStatus.RESOLVED
+                || currentStatus == IncidentStatus.CLOSED) {
+
+            knowledgeBaseService.removeIncidentKnowledge(updated.getId());
+        }
+
         if (currentStatus != targetStatus) {
             auditService.recordAudit(
                     updated.getId(),
@@ -305,6 +319,8 @@ public class IncidentService {
         attachmentService.deleteAllAttachmentsForIncident(id);
 
         incidentSlaService.deleteSlaForIncident(id);
+
+        knowledgeBaseService.removeIncidentKnowledge(id);
 
         incidentRepository.delete(incident);
     }

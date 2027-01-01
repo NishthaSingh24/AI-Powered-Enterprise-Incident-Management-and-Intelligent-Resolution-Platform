@@ -29,6 +29,7 @@ import com.nishtha.incident_management.exception.ResourceNotFoundException;
 import com.nishtha.incident_management.repository.IncidentRepository;
 import com.nishtha.incident_management.repository.UserRepository;
 import com.nishtha.incident_management.routing.IncidentRoutingService;
+import com.nishtha.incident_management.service.KnowledgeBaseService;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -73,6 +74,9 @@ class IncidentServiceTest {
 
     @Mock
     private IncidentAttachmentService attachmentService;
+
+    @Mock
+    private KnowledgeBaseService knowledgeBaseService;
 
     @InjectMocks
     private IncidentService incidentService;
