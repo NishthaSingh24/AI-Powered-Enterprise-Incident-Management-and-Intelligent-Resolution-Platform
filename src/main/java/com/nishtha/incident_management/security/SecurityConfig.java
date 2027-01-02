@@ -66,6 +66,11 @@ public class SecurityConfig {
                                 "/api/sla-policies/*"
                         ).hasRole("ADMIN")
 
+                        // Incident reports: ADMIN only
+                        .requestMatchers(
+                                "/api/reports/**"
+                        ).hasRole("ADMIN")
+
                         // All other endpoints require authentication
                         .anyRequest().authenticated()
                 )
