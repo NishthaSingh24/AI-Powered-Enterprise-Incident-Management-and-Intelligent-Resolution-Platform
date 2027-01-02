@@ -1,3 +1,4 @@
+
 package com.nishtha.incident_management.repository;
 
 import com.nishtha.incident_management.entity.IncidentSla;
@@ -12,4 +13,8 @@ public interface IncidentSlaRepository
     Optional<IncidentSla> findByIncident_Id(Long incidentId);
 
     List<IncidentSla> findByResponseBreachedTrueOrResolutionBreachedTrue();
+
+    long countByResponseBreachedTrueOrResolutionBreachedTrue();
+
+    long countByResponseBreachedFalseAndResolutionBreachedFalse();
 }
